@@ -710,7 +710,7 @@ print(as.data.frame(sp3_rows), row.names = FALSE)   # check: all three should be
 # export files ---------------------------------------------------------------------------
 add_manual <- list(T1 = sp3_rows[1, ], T2 = sp3_rows[2, ], T3 = sp3_rows[3, ])   # add 1 species per partial landscape
 
-RESID_BA_TARGET <- 1   # m2/ha, ASSUMPTION: residual trees in the disturbed stand (mature stand = ~41 m2/ha); should be ~10
+RESID_BA_TARGET <- 0.5   # m2/ha, ASSUMPTION: residual trees in the disturbed stand (mature stand = ~41 m2/ha); should be ~10
 
 for (i in seq_len(nrow(medoids_full))) {
   pk  <- medoids_full$medoid_plot[i]
