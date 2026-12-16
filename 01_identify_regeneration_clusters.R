@@ -50,7 +50,7 @@ plot_df <- as.data.frame(plot_v_cz) %>%
   mutate(plot = as.character(plot))
 
 # get raw data of stems, species, ... on subplot level
-sub_veg <- fread("../../r_post_brouk/outData/dat_full_species_all_countries.csv") %>%
+sub_veg <- fread("../../r_post_brouk/outData/dat_full_species_Czechia_2025.csv") %>%
   filter(country_name == "Czechia" & year == 2025) %>%
   mutate(
     plot      = as.character(plot)
@@ -66,21 +66,16 @@ sub_veg <- fread("../../r_post_brouk/outData/dat_full_species_all_countries.csv"
 # Any trend with elevation? -------------------------------------------------
 # is there any trend with elevation? share of spruce, species richness? ----
 
-
+# effective species numbers are not correct - remove from here (effective species number needs to be lower then )
 ## low k so it can't overfit; spruce_share is a 0–1 proportion → quasibinomial
-g_eff <- gam(effective_numbers ~ s(elevation, k = 4), data = plot_df, method = "REML")
 g_spr <- gam(spruce_share ~ s(elevation, k = 4), data = plot_df,
              family = quasibinomial, method = "REML")
-summary(g_eff); summary(g_spr)   # read: edf, Deviance explained, p of s(elevation)
+summary(g_spr)   # read: edf, Deviance explained, p of s(elevation)
 
 ## label + plot
 gam_lab <- function(m) { s <- summary(m)
 sprintf("dev.expl = %.1f%%,  edf = %.2f,  p = %.3f",
         100*s$dev.expl, s$s.table[1,"edf"], s$s.table[1,"p-value"]) }
-
-p1 <- ggplot(plot_df, aes(elevation, effective_numbers)) +
-  geom_point(alpha=.5) + geom_smooth(method="gam", formula = y ~ s(x, k=4)) +
-  annotate("text", -Inf, Inf, hjust=-0.05, vjust=1.4, label = gam_lab(g_eff))
 
 p2 <- ggplot(plot_df, aes(elevation, spruce_share)) +
   geom_point(alpha=.5) +
@@ -88,7 +83,7 @@ p2 <- ggplot(plot_df, aes(elevation, spruce_share)) +
               method.args = list(family = quasibinomial)) +
   annotate("text", -Inf, Inf, hjust=-0.05, vjust=1.4, label = gam_lab(g_spr))
 
-ggarrange(p1, p2)
+p2
 
 
 ## Make extra data - how many subplots are empty? -----------------------------
@@ -407,22 +402,22 @@ print(table(regen_type = merged_df_cluster$regen_type,
 
 
 # see pair plots -----------------------------
-pair_plot <- function(xv, yv, xlab, ylab, logx = FALSE, logy = FALSE) {
-  p <- ggplot(d3, aes(.data[[xv]], .data[[yv]], colour = regen_type)) +
-    geom_jitter(width = 0, height = if (yv == "sp_richness") 0.15 else 0, alpha = 0.6) +
-    stat_ellipse(level = 0.68, linewidth = 0.8) +  # , fill = regen_type                # ~1 SD spread
-    geom_point(data = med3, shape = 8, size = 4, stroke = 1.1, colour = "black") +
-    scale_colour_brewer(palette = "Set2") +
-    labs(x = xlab, y = ylab, colour = "type") + theme_bw()
-  if (logx) p <- p + scale_x_log10()
-  p
-}
-
-ggarrange(
-  pair_plot("dens_ha", "spruce_share", "density (stems/ha, log)", "spruce share", logx = TRUE),
-  pair_plot("dens_ha", "sp_richness", "density (stems/ha, log)", "species richness", logx = TRUE),
-  pair_plot("spruce_share", "sp_richness", "spruce share", "species richness"),
-  nrow = 1, common.legend = TRUE, legend = "bottom")
+# pair_plot <- function(xv, yv, xlab, ylab, logx = FALSE, logy = FALSE) {
+#   p <- ggplot(d3, aes(.data[[xv]], .data[[yv]], colour = regen_type)) +
+#     geom_jitter(width = 0, height = if (yv == "sp_richness") 0.15 else 0, alpha = 0.6) +
+#     stat_ellipse(level = 0.68, linewidth = 0.8) +  # , fill = regen_type                # ~1 SD spread
+#     geom_point(data = med3, shape = 8, size = 4, stroke = 1.1, colour = "black") +
+#     scale_colour_brewer(palette = "Set2") +
+#     labs(x = xlab, y = ylab, colour = "type") + theme_bw()
+#   if (logx) p <- p + scale_x_log10()
+#   p
+# }
+# 
+# ggarrange(
+#   pair_plot("dens_ha", "spruce_share", "density (stems/ha, log)", "spruce share", logx = TRUE),
+#   pair_plot("dens_ha", "sp_richness", "density (stems/ha, log)", "species richness", logx = TRUE),
+#   pair_plot("spruce_share", "sp_richness", "spruce share", "species richness"),
+#   nrow = 1, common.legend = TRUE, legend = "bottom")
 
 
 
@@ -715,7 +710,7 @@ print(as.data.frame(sp3_rows), row.names = FALSE)   # check: all three should be
 # export files ---------------------------------------------------------------------------
 add_manual <- list(T1 = sp3_rows[1, ], T2 = sp3_rows[2, ], T3 = sp3_rows[3, ])   # add 1 species per partial landscape
 
-RESID_BA_TARGET <- 5   # m2/ha, ASSUMPTION: residual trees in the disturbed stand (mature stand = ~41 m2/ha)
+RESID_BA_TARGET <- 1   # m2/ha, ASSUMPTION: residual trees in the disturbed stand (mature stand = ~41 m2/ha); should be ~10
 
 for (i in seq_len(nrow(medoids_full))) {
   pk  <- medoids_full$medoid_plot[i]
