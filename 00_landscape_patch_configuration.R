@@ -37,6 +37,9 @@ VAL_NODATA_STAND   <-  0L   # NODATA for stand grid
 VAL_NODATA_RU      <-  0L
 VAL_ENV_SAME        <- 4987L     # one Kostelec environment ID (same climate& soil everywhere, Katka can change)
 
+EXT_M <- (n + 2*belt) * res_m          # 1400 m: ONE extent for every grid
+stopifnot(EXT_M %% res_ru == 0)
+
 # ══════════════════════════════════════════════════════════
 #  HELPER: add forested belt around inner grid
 #  Belt = -2 (forested outside) matching real landscape files
@@ -53,15 +56,12 @@ add_belt <- function(grid) {
 #  Origin = Kostelec coordinates, CRS = Křovák EPSG:5514
 # ══════════════════════════════════════════════════════════
 to_raster <- function(mat, cell_res = res_m) {
-  new_n    <- nrow(mat)
-  extent_m <- new_n * cell_res
-  r <- rast(nrows = new_n, ncols = new_n,
-            xmin = XLL,
-            xmax = XLL + extent_m,
-            ymin = YLL,
-            ymax = YLL + extent_m)
+  stopifnot(nrow(mat) * cell_res == EXT_M)   # fails if a grid doesn't fill the shared box
+  r <- rast(nrows = nrow(mat), ncols = ncol(mat),
+            xmin = XLL, xmax = XLL + EXT_M,
+            ymin = YLL, ymax = YLL + EXT_M,
+            crs  = "EPSG:5514")
   values(r) <- as.vector(t(mat))
-  crs(r)    <- "EPSG:5514"
   r
 }
 
@@ -206,6 +206,16 @@ r4   <- make_landscape(n_blobs = 4, seed = 42)
 r8   <- make_landscape(n_blobs = 8, seed = 42)
 r_ru <- make_ru_grid()
 
+# make sure they have the same coordinates
+inner <- c(XLL + belt*res_m, XLL + (belt+n)*res_m,
+           YLL + belt*res_m, YLL + (belt+n)*res_m)
+
+for (r in list(r1, r2, r4, r8))
+  stopifnot(isTRUE(all.equal(unname(as.vector(ext(r))), unname(as.vector(ext(r_ru))))))
+# active RUs must cover exactly the inner 1 km
+stopifnot(isTRUE(all.equal(
+  unname(as.vector(ext(trim(subst(r_ru, 0, NA))))), inner)))
+
 # ══════════════════════════════════════════════════════════
 #  WRITE ASCII FILES
 #  NODATA_value in header will be set by terra to match
@@ -213,19 +223,28 @@ r_ru <- make_ru_grid()
 # ══════════════════════════════════════════════════════════
 
 writeRaster(r1,   "outData/stand_C4_2022_1blob.asc",
-            filetype = "AAIGrid", NAflag = 0, overwrite = TRUE)
+            filetype = "AAIGrid", NAflag = 0, overwrite = TRUE, datatype = "INT4S")
 writeRaster(r2,   "outData/stand_C4_2022_2blobs.asc",
-            filetype = "AAIGrid", NAflag = 0, overwrite = TRUE)
+            filetype = "AAIGrid", NAflag = 0, overwrite = TRUE,datatype = "INT4S")
 writeRaster(r4,   "outData/stand_C4_2022_4blobs.asc",
-            filetype = "AAIGrid", NAflag = 0, overwrite = TRUE)
+            filetype = "AAIGrid", NAflag = 0, overwrite = TRUE,datatype = "INT4S")
 writeRaster(r8,   "outData/stand_C4_2022_8blobs.asc",
-            filetype = "AAIGrid", NAflag = 0, overwrite = TRUE)
+            filetype = "AAIGrid", NAflag = 0, overwrite = TRUE,datatype = "INT4S")
 writeRaster(r_ru, "outData/ru_grid.asc",
-            filetype = "AAIGrid", NAflag = 0, overwrite = TRUE)
+            filetype = "AAIGrid", NAflag = 0, overwrite = TRUE,datatype = "INT4S")
 
 cat("\n=== Files written to outData/ ===\n")
 cat("Stand grids: NODATA=0 | -2=forested belt | 1=disturbed | 2=mature\n")
 cat("RU grid:     NODATA=0 | 1..100=active RU IDs\n")
+
+
+# check the headers of teh raster files
+hdr <- function(f) gsub("\\s+", " ",
+                        grep("^(xllcorner|yllcorner)", readLines(f, 6), value = TRUE))
+ru_h <- hdr("outData/ru_grid.asc")
+for (f in list.files("outData", "^stand_C4_2022_.*\\.asc$", full.names = TRUE))
+  stopifnot(identical(hdr(f), ru_h))
+cat("Stand and RU headers: same xllcorner/yllcorner\n")
 
 # ══════════════════════════════════════════════════════════
 #  SANITY CHECKS
